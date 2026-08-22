@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Policy-Driven Approval Agent — Enterprise Compliance</title>
+  <meta name="description" content="AI Policy Approval Agent: Real-time plain-English rule parser, audit trace evaluation, and enterprise expense compliance engine.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            serif: ['"Playfair Display"', 'serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              glow: 'rgba(99, 102, 241, 0.35)',
+            },
+            emerald: {
+              glow: 'rgba(16, 185, 129, 0.35)',
+            },
+            rose: {
+              glow: 'rgba(244, 63, 94, 0.35)',
+            },
+            amber: {
+              glow: 'rgba(245, 158, 11, 0.35)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- React 18 & Babel Standalone (Runs React/JSX directly without requiring Node.js build step!) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-dark: #070913;
+      --card-bg: rgba(15, 23, 42, 0.65);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-glow: rgba(99, 102, 241, 0.25);
+    }
+    
+    body {
+      background-color: var(--bg-dark);
+      color: #e2e8f0;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ambient animated mesh backdrop */
+    .ambient-glow {
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      filter: blur(140px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.18;
+      animation: pulseGlow 12s infinite alternate ease-in-out;
+    }
+    .glow-1 { top: -100px; left: -100px; background: #6366f1; }
+    .glow-2 { bottom: -100px; right: -100px; background: #ec4899; animation-delay: -6s; }
+    .glow-3 { top: 40%; left: 50%; background: #06b6d4; animation-delay: -3s; opacity: 0.12; }
+
+    @keyframes pulseGlow {
+      0% { transform: scale(1) translate(0, 0); }
+      50% { transform: scale(1.15) translate(30px, -20px); }
+      100% { transform: scale(0.95) translate(-20px, 30px); }
+    }
+
+    /* Glass Panels */
+    .glass-card {
+      background: rgba(13, 18, 36, 0.72);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-input {
+      background: rgba(8, 12, 26, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
+    }
+    .glass-input:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+      background: rgba(13, 18, 38, 0.85);
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
+
+    /* Badge glow highlights */
+    .badge-approve {
+      background: rgba(16, 185, 129, 0.12);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.15);
+    }
+    .badge-reject {
+      background: rgba(244, 63, 94, 0.12);
+      color: #fb7185;
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.15);
+    }
+    .badge-escalate {
+      background: rgba(245, 158, 11, 0.12);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.15);
+    }
+
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.97) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-in {
+      animation: fadeInScale 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen relative selection:bg-indigo-500 selection:text-white">
+  <!-- Glowing orbs -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-glow glow-3"></div>
+
+  <!-- React Mount Root -->
+  <div id="root" class="relative z-10"></div>
+
+  <!-- React Application Source (Transpiled in-browser by Babel) -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // --- Core Constants & Edge Case Datasets ---
+    const DEFAULT_RULES = [
+      "Reject Travel expenses without a receipt",
+      "Auto-approve Travel expenses under $500 for Sales",
+      "Reject Travel expenses over $1,000 without a receipt",
+      "Escalate expenses above $2,000",
+      "Auto-approve Meals expenses under $100",
+      "Auto-approve Office Supplies expenses under $200",
+      "Approve Training expenses under $1,000 for Engineering",
+      "Auto-approve Software expenses under $2,000 for Engineering",
+      "Escalate Client Entertainment expenses above $500",
+      "Auto-approve Travel expenses under $1,000"
+    ];
+
+    const DEFAULT_CLAIMS = [
+      { id: "EXP-001", employee: "Alice Chen", department: "Sales", category: "Travel", amount: 320, has_receipt: true, note: "" },
+      { id: "EXP-002", employee: "Bob Martinez", department: "Engineering", category: "Software", amount: 1500, has_receipt: true, note: "" },
+      { id: "EXP-003", employee: "Carol White", department: "Sales", category: "Travel", amount: 1200, has_receipt: false, note: "" },
+      { id: "EXP-004", employee: "David Kim", department: "Marketing", category: "Client Entertainment", amount: 2500, has_receipt: true, note: "" },
+      { id: "EXP-005", employee: "Eva Johnson", department: "", category: "Meals", amount: 85, has_receipt: true, note: "★ Missing Department" },
+      { id: "EXP-006", employee: "Frank Lee", department: "Operations", category: "Equipment", amount: 750, has_receipt: false, note: "★ Policy Gap (No Rule)" },
+      { id: "EXP-007", employee: "Grace Park", department: "HR", category: "Training", amount: 400, has_receipt: true, note: "" },
+      { id: "EXP-008", employee: "Henry Wilson", department: "Sales", category: "Travel", amount: 480, has_receipt: false, note: "★ Receipt Override Test" },
+      { id: "EXP-009", employee: "Isabel Torres", department: "Finance", category: "Office Supplies", amount: 120, has_receipt: true, note: "" },
+      { id: "EXP-010", employee: "James Brown", department: "Engineering", category: "Equipment", amount: 3200, has_receipt: false, note: "" },
+      { id: "EXP-011", employee: "Karen Davis", department: "Sales", category: "Meals", amount: 95, has_receipt: true, note: "" },
+      { id: "EXP-012", employee: "Leo Garcia", department: "Marketing", category: "Travel", amount: 890, has_receipt: true, note: "" },
+      { id: "EXP-013", employee: "Maya Patel", department: "Engineering", category: "Training", amount: 1800, has_receipt: true, note: "" },
+      { id: "EXP-014", employee: "Noah Thompson", department: "Finance", category: "Training", amount: 650, has_receipt: false, note: "" }
+    ];
+
+    const CATEGORIES = ["Travel", "Meals", "Software", "Office Supplies", "Equipment", "Training", "Client Entertainment"];
+    const DEPARTMENTS = ["Sales", "Engineering", "Marketing", "Finance", "HR", "Operations", "Legal", "Product"];
+
+    const OP_MAP = {
+      "under": "<", "below": "<", "less than": "<",
+      "over": ">", "above": ">", "more than": ">",
+      "at least": ">=", "at most": "<=",
+      "exactly": "=", "equal to": "="
+    };
+
+    const OP_LBL = { "<": "under", ">": "over", ">=": "at least", "<=": "at most", "=": "exactly" };
+    const OP_SYM = { "<": "< $", ">": "> $", ">=": "≥ $", "<=": "≤ $", "=": "= $" };
+
+    // --- Deterministic Regex-based Rule Parser ---
+    function parseRuleText(text) {
+      const t = (text || "").trim();
+      if (!t) return { original: t, parse_error: "Empty rule", chips: [{ label: "Empty", cls: "bg-red-500/20 text-red-300 border-red-500/30" }] };
+
+      const res = { original: t, action: null, category: null, amount_op: null, amount_val: null, department: null, receipt: null, parse_error: null, chips: [] };
+
+      // 1. Action Check
+      if (/^(auto[-\s]?approve|approve)\b/i.test(t)) res.action = "APPROVE";
+      else if (/^reject\b/i.test(t)) res.action = "REJECT";
+      else if (/^escalate\b/i.test(t)) res.action = "ESCALATE";
+      else {
+        return { ...res, parse_error: "Must start with Approve, Reject, or Escalate", chips: [{ label: "⚠ Invalid Action", cls: "bg-red-500/20 text-red-300 border-red-500/30" }] };
+      }
+
+      // 2. Category Matching
+      for (const cat of CATEGORIES) {
+        if (new RegExp(`\\b${cat}\\b`, 'i').test(t)) { res.category = cat; break; }
+      }
+
+      // 3. Amount Comparison Matching
+      const amMatch = t.match(/\b(under|below|less\s+than|over|above|more\s+than|at\s+least|at\s+most|exactly|equal\s+to)\s+\$?([\d,]+(?:\.\d{1,2})?)/i);
+      if (amMatch) {
+        const kw = amMatch[1].replace(/\s+/g, ' ').toLowerCase();
+        res.amount_op = OP_MAP[kw] || "?";
+        res.amount_val = parseFloat(amMatch[2].replace(/,/g, ''));
+      }
+
+      // 4. Department
+      for (const dept of DEPARTMENTS) {
+        if (new RegExp(`\\bfor\\s+${dept}\\b`, 'i').test(t)) { res.department = dept; break; }
+      }
+
+      // 5. Receipt requirement
+      if (/\bwithout\s+a?\s*receipt\b/i.test(t)) res.receipt = false;
+      else if (/\bwith\s+a?\s*receipt\b/i.test(t)) res.receipt = true;
+
+      // Build Visual Chips
+      const actionColors = {
+        APPROVE: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+        REJECT: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+        ESCALATE: "bg-amber-500/20 text-amber-300 border-amber-500/30"
+      };
+
+      res.chips.push({ label: res.action, cls: actionColors[res.action] });
+      res.chips.push({ label: res.category ? res.category : "Any Category", cls: res.category ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30" : "bg-slate-700/40 text-slate-400 border-slate-600/30" });
+
+      if (res.amount_op && res.amount_val != null) {
+        res.chips.push({ label: `${OP_SYM[res.amount_op] || res.amount_op + ' $'}${res.amount_val.toLocaleString()}`, cls: "bg-purple-500/20 text-purple-300 border-purple-500/30" });
+      } else {
+        res.chips.push({ label: "Any Amount", cls: "bg-slate-700/40 text-slate-400 border-slate-600/30" });
+      }
+
+      res.chips.push({ label: res.department ? res.department : "Any Dept", cls: res.department ? "bg-pink-500/20 text-pink-300 border-pink-500/30" : "bg-slate-700/40 text-slate-400 border-slate-600/30" });
+
+      if (res.receipt !== null) {
+        res.chips.push({ label: res.receipt ? "Requires Receipt" : "No Receipt", cls: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30" });
+      }
+
+      return res;
+    }
+
+    // --- Claim Evaluator with Fine-Grained Audit Trace ---
+    function evaluateClaimEngine(claim, parsedRules) {
+      for (let i = 0; i < parsedRules.length; i++) {
+        const rule = parsedRules[i];
+        if (rule.parse_error) continue;
+
+        const conds = [];
+        let allPass = true;
+
+        // Category condition
+        if (rule.category != null) {
+          const match = claim.category.toLowerCase() === rule.category.toLowerCase();
+          conds.push({
+            pass: match,
+            detail: match ? `Category '${claim.category}' matches '${rule.category}'` : `Category '${claim.category}' does not match '${rule.category}'`
+          });
+          if (!match) allPass = false;
+        }
+
+        // Amount condition
+        if (rule.amount_op && rule.amount_val != null) {
+          const v = claim.amount, thr = rule.amount_val, op = rule.amount_op;
+          const match = (op === "<" ? v < thr : op === ">" ? v > thr : op === ">=" ? v >= thr : op === "<=" ? v <= thr : op === "=" ? v === thr : false);
+          const lbl = OP_LBL[op] || op;
+          conds.push({
+            pass: match,
+            detail: match ? `$${v.toLocaleString()} is ${lbl} $${thr.toLocaleString()}` : `$${v.toLocaleString()} is NOT ${lbl} $${thr.toLocaleString()}`
+          });
+          if (!match) allPass = false;
+        }
+
+        // Department condition
+        if (rule.department != null) {
+          const cDept = (claim.department || "").trim();
+          const match = cDept.toLowerCase() === rule.department.toLowerCase();
+          conds.push({
+            pass: match,
+            detail: match ? `Department '${cDept}' matches '${rule.department}'` : `Department '${cDept || "(none)"}' does not match '${rule.department}'`
+          });
+          if (!match) allPass = false;
+        }
+
+        // Receipt condition
+        if (rule.receipt != null) {
+          const match = claim.has_receipt === rule.receipt;
+          conds.push({
+            pass: match,
+            detail: match ? `Receipt status (${claim.has_receipt ? 'present' : 'missing'}) matches requirement` : `Receipt status (${claim.has_receipt ? 'present' : 'missing'}) fails requirement`
+          });
+          if (!match) allPass = false;
+        }
+
+        if (allPass) {
+          if (conds.length === 0) {
+            conds.push({ pass: true, detail: "Rule applies universally (no conditions specified)" });
+          }
+          return {
+            decision: rule.action,
+            matched_rule_text: rule.original,
+            rule_index: i,
+            conditions: conds
+          };
+        }
+      }
+
+      return {
+        decision: "ESCALATE",
+        matched_rule_text: null,
+        rule_index: -1,
+        conditions: [{ pass: null, detail: "No business rule matched all conditions — default to ESCALATE" }]
+      };
+    }
+
+    // --- Main App Component ---
+    function App() {
+      const [rules, setRules] = useState(DEFAULT_RULES);
+      const [claims, setClaims] = useState(DEFAULT_CLAIMS);
+      const [evalResults, setEvalResults] = useState(null);
+      const [isEvaluating, setIsEvaluating] = useState(false);
+      const [newRuleInput, setNewRuleInput] = useState("");
+      const [selectedFilter, setSelectedFilter] = useState("ALL");
+      const [showGuideModal, setShowGuideModal] = useState(false);
+      const [pythonApiOnline, setPythonApiOnline] = useState(false);
+
+      // Check Python FastAPI backend status
+      useEffect(() => {
+        fetch("http://localhost:8000/api/health")
+          .then(res => res.json())
+          .then(data => { if (data.status === "ok") setPythonApiOnline(true); })
+          .catch(() => setPythonApiOnline(false));
+      }, []);
+
+      const parsedRules = useMemo(() => rules.map(parseRuleText), [rules]);
+
+      const handleRuleChange = (idx, text) => {
+        const next = [...rules];
+        next[idx] = text;
+        setRules(next);
+      };
+
+      const handleMoveRule = (idx, delta) => {
+        const target = idx + delta;
+        if (target < 0 || target >= rules.length) return;
+        const next = [...rules];
+        const temp = next[idx];
+        next[idx] = next[target];
+        next[target] = temp;
+        setRules(next);
+      };
+
+      const handleDeleteRule = (idx) => {
+        setRules(rules.filter((_, i) => i !== idx));
+      };
+
+      const handleAddRule = () => {
+        if (!newRuleInput.trim()) return;
+        setRules([...rules, newRuleInput.trim()]);
+        setNewRuleInput("");
+      };
+
+      const handleClaimChange = (idx, field, value) => {
+        const next = [...claims];
+        next[idx] = { ...next[idx], [field]: value };
+        setClaims(next);
+      };
+
+      const handleAddClaim = () => {
+        const nextId = `EXP-${String(claims.length + 1).padStart(3, '0')}`;
+        setClaims([...claims, {
+          id: nextId,
+          employee: "New Employee",
+          department: "Sales",
+          category: "Travel",
+          amount: 250,
+          has_receipt: true,
+          note: ""
+        }]);
+      };
+
+      const handleDeleteClaim = (idx) => {
+        setClaims(claims.filter((_, i) => i !== idx));
+      };
+
+      const runEvaluation = async () => {
+        setIsEvaluating(true);
+        // Try Python API if available, else run client engine
+        if (pythonApiOnline) {
+          try {
+            const resp = await fetch("http://localhost:8000/api/evaluate", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ rules, claims })
+            });
+            const data = await resp.json();
+            setEvalResults(data);
+            setIsEvaluating(false);
+            return;
+          } catch (e) {
+            console.warn("API request failed, running client engine:", e);
+          }
+        }
+
+        // Fast client evaluation fallback
+        setTimeout(() => {
+          const results = claims.map(c => ({
+            claim: c,
+            ...evaluateClaimEngine(c, parsedRules)
+          }));
+          const summary = { APPROVE: 0, REJECT: 0, ESCALATE: 0 };
+          results.forEach(r => summary[r.decision]++);
+          setEvalResults({ results, summary });
+          setIsEvaluating(false);
+        }, 250);
+      };
+
+      // Summary Stats
+      const filteredResults = useMemo(() => {
+        if (!evalResults) return [];
+        if (selectedFilter === "ALL") return evalResults.results;
+        return evalResults.results.filter(r => r.decision === selectedFilter);
+      }, [evalResults, selectedFilter]);
+
+      return (
+        <div className="max-w-[1720px] mx-auto p-4 md:p-8 space-y-6">
+          {/* Top Header */}
+          <header className="glass-card rounded-2xl p-5 md:p-6 flex flex-col md:flex-row items-center justify-between gap-4 border-b border-indigo-500/20">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center text-white text-2xl shadow-lg shadow-indigo-500/30">
+                ⚖
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl md:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-100 to-indigo-200">
+                    Policy-Driven Approval Agent
+                  </h1>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                    v2.5 Live
+                  </span>
+                </div>
+                <p className="text-xs md:text-sm text-slate-400 mt-0.5">
+                  Runtime English Rule Parsing · First-Match Deterministic Evaluation · Full Audit Trail
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono border ${
+                pythonApiOnline ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-slate-800/60 text-slate-400 border-slate-700/50'
+              }`}>
+                <span className={`w-2 h-2 rounded-full ${pythonApiOnline ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`}></span>
+                {pythonApiOnline ? 'Python FastAPI Active' : 'Client In-Memory Engine'}
+              </div>
+
+              <button
+                onClick={() => setShowGuideModal(true)}
+                className="px-4 py-2 rounded-xl text-xs md:text-sm font-semibold bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-all flex items-center gap-1.5 hover:border-indigo-500/40"
+              >
+                <span>📖</span> Rule Guide
+              </button>
+
+              <button
+                onClick={runEvaluation}
+                disabled={isEvaluating}
+                className="px-5 py-2.5 rounded-xl font-semibold text-xs md:text-sm bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-lg shadow-indigo-500/30 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2"
+              >
+                {isEvaluating ? (
+                  <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                ) : (
+                  <span>▶</span>
+                )}
+                Run Evaluation
+              </button>
+            </div>
+          </header>
+
+          {/* Main 2-Column Split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* Left Column: Editable Rules Manager (4.5 cols) */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="glass-card rounded-2xl p-5 border border-white/10 flex flex-col h-[760px]">
+                <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/10">
+                  <div>
+                    <h2 className="font-bold text-slate-100 flex items-center gap-2">
+                      <span>📜</span> Configurable Business Rules
+                    </h2>
+                    <p className="text-xs text-slate-400">Evaluated top-to-bottom · First full match fires</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-mono text-xs font-bold border border-indigo-500/30">
+                    {rules.length} Rules
+                  </span>
+                </div>
+
+                {/* Rules List (Scrollable) */}
+                <div className="flex-1 overflow-y-auto pr-1 space-y-3">
+                  {rules.map((ruleText, idx) => {
+                    const parsed = parsedRules[idx];
+                    const isError = !!parsed?.parse_error;
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-3 rounded-xl border transition-all ${
+                          isError
+                            ? 'bg-rose-500/5 border-rose-500/30'
+                            : parsed.action === 'APPROVE'
+                            ? 'bg-emerald-500/5 border-emerald-500/20 hover:border-emerald-500/40'
+                            : parsed.action === 'REJECT'
+                            ? 'bg-rose-500/5 border-rose-500/20 hover:border-rose-500/40'
+                            : 'bg-amber-500/5 border-amber-500/20 hover:border-amber-500/40'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="font-mono text-xs text-slate-500 font-bold mt-1">
+                            #{String(idx + 1).padStart(2, '0')}
+                          </span>
+                          
+                          <input
+                            type="text"
+                            value={ruleText}
+                            onChange={(e) => handleRuleChange(idx, e.target.value)}
+                            className="flex-1 bg-transparent text-xs font-mono text-slate-200 outline-none focus:bg-white/5 px-2 py-1 rounded transition-colors"
+                          />
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handleMoveRule(idx, -1)}
+                              disabled={idx === 0}
+                              className="w-6 h-6 rounded flex items-center justify-center text-xs bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-20 disabled:pointer-events-none"
+                              title="Move Up"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              onClick={() => handleMoveRule(idx, 1)}
+                              disabled={idx === rules.length - 1}
+                              className="w-6 h-6 rounded flex items-center justify-center text-xs bg-white/5 hover:bg-white/10 text-slate-300 disabled:opacity-20 disabled:pointer-events-none"
+                              title="Move Down"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              onClick={() => handleDeleteRule(idx)}
+                              className="w-6 h-6 rounded flex items-center justify-center text-xs bg-rose-500/10 hover:bg-rose-500/20 text-rose-300"
+                              title="Delete Rule"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Live Parsed Condition Chips */}
+                        <div className="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-white/5">
+                          {parsed?.chips.map((chip, cIdx) => (
+                            <span
+                              key={cIdx}
+                              className={`text-[10px] font-mono px-2 py-0.5 rounded-md border font-semibold ${chip.cls}`}
+                            >
+                              {chip.label}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Add Rule Box */}
+                <div className="pt-3 mt-2 border-t border-white/10 flex gap-2">
+                  <input
+                    type="text"
+                    value={newRuleInput}
+                    onChange={(e) => setNewRuleInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddRule()}
+                    placeholder="e.g. Reject Meals expenses over $150"
+                    className="flex-1 glass-input rounded-xl px-3 py-2 text-xs font-mono text-slate-200 outline-none"
+                  />
+                  <button
+                    onClick={handleAddRule}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition-all"
+                  >
+                    + Add Rule
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Editable Claims Matrix & Evaluation Results (7.5 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              
+              {/* Claims Table Card */}
+              <div className="glass-card rounded-2xl p-5 border border-white/10">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="font-bold text-slate-100 flex items-center gap-2">
+                      <span>💳</span> Expense Claims Input Matrix
+                    </h2>
+                    <p className="text-xs text-slate-400">All fields are editable inline · Includes benchmark test cases</p>
+                  </div>
+                  <button
+                    onClick={handleAddClaim}
+                    className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-semibold transition-all"
+                  >
+                    + Add Claim
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-white/10">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-900/80 text-slate-400 font-mono text-[11px] border-b border-white/10">
+                        <th className="py-2.5 px-3">ID</th>
+                        <th className="py-2.5 px-3">Employee</th>
+                        <th className="py-2.5 px-3">Department</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Amount</th>
+                        <th className="py-2.5 px-3 text-center">Receipt</th>
+                        <th className="py-2.5 px-3">Edge Note</th>
+                        <th className="py-2.5 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-slate-300">
+                      {claims.map((claim, idx) => (
+                        <tr key={claim.id} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="py-2 px-3 font-mono text-indigo-400 font-semibold">{claim.id}</td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="text"
+                              value={claim.employee}
+                              onChange={(e) => handleClaimChange(idx, 'employee', e.target.value)}
+                              className="bg-transparent hover:bg-white/5 focus:bg-white/10 px-1.5 py-0.5 rounded outline-none w-24 text-slate-200"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="text"
+                              value={claim.department}
+                              placeholder="(empty)"
+                              onChange={(e) => handleClaimChange(idx, 'department', e.target.value)}
+                              className="bg-transparent hover:bg-white/5 focus:bg-white/10 px-1.5 py-0.5 rounded outline-none w-20 text-slate-200 placeholder:text-slate-600 font-mono text-[11px]"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <select
+                              value={claim.category}
+                              onChange={(e) => handleClaimChange(idx, 'category', e.target.value)}
+                              className="bg-slate-900 text-slate-200 rounded px-1.5 py-0.5 outline-none border border-white/10 text-xs"
+                            >
+                              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          </td>
+                          <td className="py-2 px-3 font-mono">
+                            <input
+                              type="number"
+                              value={claim.amount}
+                              onChange={(e) => handleClaimChange(idx, 'amount', parseFloat(e.target.value) || 0)}
+                              className="bg-transparent hover:bg-white/5 focus:bg-white/10 px-1.5 py-0.5 rounded outline-none w-16 text-slate-200 text-right"
+                            />
+                          </td>
+                          <td className="py-2 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={claim.has_receipt}
+                              onChange={(e) => handleClaimChange(idx, 'has_receipt', e.target.checked)}
+                              className="rounded border-slate-700 text-indigo-600 focus:ring-indigo-500 h-4 w-4 bg-slate-900"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            {claim.note && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                {claim.note}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right">
+                            <button
+                              onClick={() => handleDeleteClaim(idx)}
+                              className="text-slate-500 hover:text-rose-400 p-1"
+                              title="Delete row"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Evaluation Results Card */}
+              {evalResults && (
+                <div className="glass-card rounded-2xl p-5 border border-white/10 animate-in space-y-5">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+                    <div>
+                      <h2 className="font-bold text-slate-100 flex items-center gap-2">
+                        <span>🎯</span> Evaluation Rationale & Audit Trail
+                      </h2>
+                      <p className="text-xs text-slate-400">Detailed condition satisfaction breakdown for every single claim</p>
+                    </div>
+
+                    {/* Filter Pills */}
+                    <div className="flex items-center gap-1.5 bg-slate-900/60 p-1 rounded-xl border border-white/10 text-xs font-mono">
+                      {["ALL", "APPROVE", "REJECT", "ESCALATE"].map(filter => (
+                        <button
+                          key={filter}
+                          onClick={() => setSelectedFilter(filter)}
+                          className={`px-2.5 py-1 rounded-lg transition-all ${
+                            selectedFilter === filter
+                              ? 'bg-indigo-600 text-white font-bold shadow'
+                              : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {filter}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Summary Metric Badges */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
+                      <div className="text-xs font-mono uppercase text-emerald-400 font-semibold">Approved</div>
+                      <div className="text-2xl font-bold text-emerald-300 font-mono mt-1">{evalResults.summary.APPROVE}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-center">
+                      <div className="text-xs font-mono uppercase text-rose-400 font-semibold">Rejected</div>
+                      <div className="text-2xl font-bold text-rose-300 font-mono mt-1">{evalResults.summary.REJECT}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
+                      <div className="text-xs font-mono uppercase text-amber-400 font-semibold">Escalated</div>
+                      <div className="text-2xl font-bold text-amber-300 font-mono mt-1">{evalResults.summary.ESCALATE}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-center">
+                      <div className="text-xs font-mono uppercase text-indigo-400 font-semibold">Total Claims</div>
+                      <div className="text-2xl font-bold text-indigo-300 font-mono mt-1">{evalResults.results.length}</div>
+                    </div>
+                  </div>
+
+                  {/* Results Detailed Table */}
+                  <div className="overflow-x-auto rounded-xl border border-white/10">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-900/80 text-slate-400 font-mono text-[11px] border-b border-white/10">
+                          <th className="py-2.5 px-3">Claim</th>
+                          <th className="py-2.5 px-3">Decision</th>
+                          <th className="py-2.5 px-3">Rule Cited</th>
+                          <th className="py-2.5 px-3">Trace Rationale</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 text-slate-300">
+                        {filteredResults.map((res, idx) => {
+                          const decisionBadge = {
+                            APPROVE: "badge-approve",
+                            REJECT: "badge-reject",
+                            ESCALATE: "badge-escalate"
+                          }[res.decision] || "badge-escalate";
+
+                          return (
+                            <tr key={idx} className="hover:bg-white/[0.02]">
+                              <td className="py-3 px-3 align-top">
+                                <div className="font-mono font-bold text-indigo-400">{res.claim.id}</div>
+                                <div className="text-slate-300 font-semibold">{res.claim.employee}</div>
+                                <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                                  ${res.claim.amount} · {res.claim.category}
+                                  {res.claim.department && ` · ${res.claim.department}`}
+                                </div>
+                              </td>
+
+                              <td className="py-3 px-3 align-top">
+                                <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold font-mono inline-block ${decisionBadge}`}>
+                                  {res.decision}
+                                </span>
+                              </td>
+
+                              <td className="py-3 px-3 align-top">
+                                {res.matched_rule_text ? (
+                                  <div>
+                                    <div className="text-slate-200 font-mono text-[11px] bg-slate-900/80 p-1.5 rounded border border-white/5">
+                                      "{res.matched_rule_text}"
+                                    </div>
+                                    <span className="text-[10px] text-slate-500 font-mono mt-1 inline-block">
+                                      Rule #{res.rule_index + 1}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-amber-400/90 text-xs italic font-mono">
+                                    Default fallback (no rule matched)
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="py-3 px-3 align-top">
+                                <ul className="space-y-1 text-[11px] font-mono">
+                                  {res.conditions.map((cond, cIdx) => (
+                                    <li key={cIdx} className="flex items-start gap-1.5">
+                                      <span className={cond.pass === true ? "text-emerald-400 font-bold" : cond.pass === false ? "text-rose-400 font-bold" : "text-amber-400"}>
+                                        {cond.pass === true ? "✓" : cond.pass === false ? "✗" : "•"}
+                                      </span>
+                                      <span className={cond.pass === false ? "text-slate-400" : "text-slate-300"}>
+                                        {cond.detail}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+          </div>
+
+          {/* Guide Modal */}
+          {showGuideModal && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+              <div className="glass-card max-w-2xl w-full rounded-2xl p-6 border border-white/10 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <span>📖</span> Natural Language Policy Syntax Guide
+                  </h3>
+                  <button
+                    onClick={() => setShowGuideModal(false)}
+                    className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="text-xs text-slate-300 space-y-3 leading-relaxed">
+                  <p>
+                    The agent parses business rules dynamically at runtime using deterministic token extraction (no hardcoded conditional branches).
+                  </p>
+
+                  <div className="bg-slate-900/90 p-3 rounded-xl border border-white/5 font-mono space-y-2">
+                    <div className="text-indigo-400 font-bold">[Action] [Category] expenses [Amount Op] [for Department] [Receipt Clause]</div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+                    <div className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-1">
+                      <div className="text-emerald-400 font-bold">1. Action Verbs</div>
+                      <div>• Auto-approve / Approve</div>
+                      <div>• Reject</div>
+                      <div>• Escalate</div>
+                    </div>
+                    <div className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-1">
+                      <div className="text-purple-400 font-bold">2. Amount Operators</div>
+                      <div>• under / below $X</div>
+                      <div>• over / above $X</div>
+                      <div>• at least / exactly $X</div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-300 text-xs">
+                    <strong>Rule Priority Matters:</strong> Rules are evaluated top-to-bottom. The first rule whose full set of conditions passes dictates the outcome.
+                  </div>
+                </div>
+
+                <div className="pt-2 text-right">
+                  <button
+                    onClick={() => setShowGuideModal(false)}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
+                  >
+                    Close Guide
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Mount React App
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
